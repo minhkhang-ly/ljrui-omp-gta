@@ -116,12 +116,13 @@ final class ReSAEngineController: ObservableObject {
         // Save current launcher window so we can restore it after the game exits
         launcherWindow = currentKeyWindow()
 
+        let resolvedHost = resolveIPv4(host)
         let docsPath = documentsRootURL.path
         let nowUnix = Int64(Date().timeIntervalSince1970)
 
         let resultCode: Int32 = docsPath.withCString { cDocs in
             nickname.withCString { cNick in
-                host.withCString { cHost in
+                resolvedHost.withCString { cHost in
                     password.withCString { cPass in
                         serverName.withCString { cServer in
                             "".withCString { cEmpty in
@@ -213,6 +214,23 @@ final class ReSAEngineController: ObservableObject {
                 }
             }
         }
+    }
+
+    private func resolveIPv4(_ host: String) -> String {
+        var hints = addrinfo()
+        hints.ai_family = AF_INET
+        hints.ai_socktype = SOCK_DGRAM
+        var res: UnsafeMutablePointer<addrinfo>?
+        guard getaddrinfo(host, nil, &hints, &res) == 0, let first = res else {
+            return host
+        }
+        defer { freeaddrinfo(res) }
+        var addr = first.pointee.ai_addr.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee.sin_addr }
+        var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        if inet_ntop(AF_INET, &addr, &buf, socklen_t(INET_ADDRSTRLEN)) != nil {
+            return String(cString: buf)
+        }
+        return host
     }
 
     private func currentKeyWindow() -> UIWindow? {

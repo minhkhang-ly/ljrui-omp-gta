@@ -53,6 +53,8 @@
 	</dict>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Bluetooth dùng để kết nối tay cầm chơi game và tai nghe cho Voice Chat trong Ljrui-OMP.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Ljrui-OMP cần quyền mạng cục bộ để kết nối tới máy chủ SA-MP/open.mp.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Ljrui-OMP sử dụng micro cho tính năng đàm thoại (Voice Chat) trong máy chủ.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>
