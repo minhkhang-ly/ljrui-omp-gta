@@ -66,24 +66,17 @@ final class ServerManifestService: NSObject, ObservableObject {
 
     func checkGameInstalled() {
         let fm = FileManager.default
-        let requiredMobile = [
-            "textures/game.bin",
-            "textures/game.img",
-            "TEXT/american.gxt",
-            "data/handling.cfg",
-            "audio/STREAMS/AMBIENCE.osw"
-        ]
-        let missing = requiredMobile.filter { !fm.fileExists(atPath: documentsRoot.appendingPathComponent($0).path) }
-        isGameInstalled = missing.isEmpty
+        let hasTextures = fm.fileExists(atPath: documentsRoot.appendingPathComponent("textures").path)
+        let hasModels = fm.fileExists(atPath: documentsRoot.appendingPathComponent("models").path)
+        let hasData = fm.fileExists(atPath: documentsRoot.appendingPathComponent("data").path)
+        let hasAudio = fm.fileExists(atPath: documentsRoot.appendingPathComponent("audio").path)
+
+        isGameInstalled = (hasTextures || hasModels) && hasData
         if isGameInstalled && !isBusy {
-            statusText = "Đã cài đặt đủ dữ liệu MobileSA"
+            let parts = [hasTextures ? "textures" : nil, hasModels ? "models" : nil, hasData ? "data" : nil, hasAudio ? "audio" : nil].compactMap { $0 }
+            statusText = "Đã phát hiện dữ liệu game (\(parts.joined(separator: ", ")))"
         } else if !isBusy {
-            let hasPC = fm.fileExists(atPath: documentsRoot.appendingPathComponent("models/gta3.img").path)
-            if hasPC {
-                statusText = "Phát hiện dữ liệu bản PC — iOS cần bộ dữ liệu MobileSA (thiếu \(missing.first ?? "textures/game.bin"))"
-            } else {
-                statusText = "Chưa có dữ liệu MobileSA (tải ios_base_game.zip hoặc chép vào Tệp > Ljrui-OMP)"
-            }
+            statusText = "Chưa thấy dữ liệu game trong Documents (tải từ server hoặc chép vào Tệp > Ljrui-OMP)"
         }
     }
 

@@ -231,11 +231,8 @@ final class ReSAEngineController: ObservableObject {
         case Int32(ReSAIOSStartResultRootMismatch.rawValue):
             return "Đường dẫn Documents root không khớp."
         case Int32(ReSAIOSStartResultEngineUnavailable.rawValue):
-            let missing = missingMobileSAFiles()
-            if !missing.isEmpty {
-                return "Dữ liệu game chưa đúng chuẩn MobileSA cho iOS. Thiếu: \(missing.joined(separator: ", ")). Hãy chép bộ data MobileSA (textures/, audio/, TEXT/, data/, anim/) vào Tệp → Trên iPhone → Ljrui-OMP."
-            }
-            return "Engine chưa sẵn sàng hoặc dữ liệu MobileSA bị lỗi (xem thêm trong Xem Log)."
+            let logTail = readDebugLog().split(separator: "\n").suffix(6).joined(separator: "\n")
+            return "Engine chưa sẵn sàng (mã 4). Chi tiết:\n\(logTail)"
         case Int32(ReSAIOSStartResultAlreadyRunning.rawValue):
             return "Trò chơi đang chạy."
         case Int32(ReSAIOSStartResultDispatchFailed.rawValue):
