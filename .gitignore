@@ -1,0 +1,17 @@
+# Ignore everything in the live SA-MP server directory by default
+# (prevents pushing 4.3 GB base_game.zip, hardrp.db, config.json, ddns_config.json, binaries, logs)
+*
+
+# Allow GitHub Actions iOS build workflow & required assets
+!.gitignore
+!.github/
+!.github/workflows/
+!.github/workflows/build-ios-ipa.yml
+!deploy/
+!deploy/build_ljrui_ios_ipa.ps1
+!deploy/GITHUB_ACTIONS_IOS_GUIDE.md
+!deploy/Ljrui-OMP-iOS.ipa
+!launcher/
+!launcher/Assets/
+!launcher/Assets/logo.png
+!launcher/Assets/hero_bg.jpg
