@@ -101,7 +101,8 @@ final class ReSAEngineController: ObservableObject {
         bootstrap()
 
         guard ReSAIOSBootstrapReady() else {
-            lastErrorMessage = "Engine chưa sẵn sàng (BootstrapStatus: \(String(cString: ReSAIOSBootstrapStatus())))."
+            let statusStr = ReSAIOSBootstrapStatus().map { String(cString: $0) } ?? "unknown"
+            lastErrorMessage = "Engine chưa sẵn sàng (BootstrapStatus: \(statusStr))."
             return false
         }
 
@@ -150,7 +151,7 @@ final class ReSAEngineController: ObservableObject {
 
         refreshStatus()
 
-        if resultCode == ReSAIOSStartResultOK.rawValue {
+        if resultCode == Int32(ReSAIOSStartResultOK.rawValue) {
             lastObservedGeneration = ReSAIOSHostRunGeneration()
             startObservingGameLifecycle()
             return true
@@ -205,17 +206,17 @@ final class ReSAEngineController: ObservableObject {
 
     private func describeStartError(_ code: Int32) -> String {
         switch code {
-        case ReSAIOSStartResultInvalidParams.rawValue:
+        case Int32(ReSAIOSStartResultInvalidParams.rawValue):
             return "Tham số khởi chạy không hợp lệ (kiểm tra tên nhân vật / IP / port)."
-        case ReSAIOSStartResultNotConfigured.rawValue:
+        case Int32(ReSAIOSStartResultNotConfigured.rawValue):
             return "Chưa cấu hình Documents root cho engine."
-        case ReSAIOSStartResultRootMismatch.rawValue:
+        case Int32(ReSAIOSStartResultRootMismatch.rawValue):
             return "Đường dẫn Documents root không khớp."
-        case ReSAIOSStartResultEngineUnavailable.rawValue:
+        case Int32(ReSAIOSStartResultEngineUnavailable.rawValue):
             return "Không tìm thấy alyn_resa.framework hoặc ABI không tương thích."
-        case ReSAIOSStartResultAlreadyRunning.rawValue:
+        case Int32(ReSAIOSStartResultAlreadyRunning.rawValue):
             return "Trò chơi đang chạy."
-        case ReSAIOSStartResultDispatchFailed.rawValue:
+        case Int32(ReSAIOSStartResultDispatchFailed.rawValue):
             return "Không thể khởi chạy engine trên Main RunLoop."
         default:
             return "Lỗi khởi chạy engine (mã \(code))."

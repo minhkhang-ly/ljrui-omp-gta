@@ -322,7 +322,12 @@ private struct SettingsSheetView: View {
                     SecureField("Mật khẩu server (để trống nếu không có)", text: $serverPassword)
                 }
                 Section("Thông tin Engine") {
-                    LabeledContent("Trạng thái Host", value: engineState)
+                    HStack {
+                        Text("Trạng thái Host")
+                        Spacer()
+                        Text(engineState)
+                            .foregroundColor(.secondary)
+                    }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Thư mục dữ liệu (Documents)")
                             .font(.caption)

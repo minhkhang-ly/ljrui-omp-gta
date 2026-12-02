@@ -137,10 +137,9 @@ final class ServerManifestService: NSObject, ObservableObject {
         try await downloader.download(from: url, to: tempZip)
 
         statusText = "Đang giải nén dữ liệu game..."
-        try await Task.detached(priority: .userInitiated) { [documentsRoot] in
-            guard let archive = Archive(url: tempZip, accessMode: .read) else {
-                throw NSError(domain: "LjruiOMP", code: 2, userInfo: [NSLocalizedDescriptionKey: "Không thể mở file base_game.zip."])
-            }
+        let docsRoot = self.documentsRoot
+        try await Task.detached(priority: .userInitiated) { [weak self] in
+            let archive = try Archive(url: tempZip, accessMode: .read)
             let fm = FileManager.default
             let entries = Array(archive)
             let totalCount = max(entries.count, 1)
@@ -156,7 +155,7 @@ final class ServerManifestService: NSObject, ObservableObject {
                 let ext = URL(fileURLWithPath: relPath).pathExtension.lowercased()
                 if Self.skippedPCExtensions.contains(ext) { continue }
 
-                let destURL = documentsRoot.appendingPathComponent(relPath)
+                let destURL = docsRoot.appendingPathComponent(relPath)
                 try fm.createDirectory(at: destURL.deletingLastPathComponent(), withIntermediateDirectories: true)
                 if fm.fileExists(atPath: destURL.path) {
                     try fm.removeItem(at: destURL)
@@ -165,9 +164,9 @@ final class ServerManifestService: NSObject, ObservableObject {
 
                 if idx % 20 == 0 || idx == totalCount - 1 {
                     let frac = Double(idx + 1) / Double(totalCount)
-                    await MainActor.run {
-                        self.progress = 0.75 + frac * 0.20
-                        self.statusText = "Đang giải nén: \(idx + 1)/\(totalCount) tệp..."
+                    await MainActor.run { [weak self] in
+                        self?.progress = 0.75 + frac * 0.20
+                        self?.statusText = "Đang giải nén: \(idx + 1)/\(totalCount) tệp..."
                     }
                 }
             }
