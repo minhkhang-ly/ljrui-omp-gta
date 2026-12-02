@@ -23,6 +23,8 @@ final class ReSAEngineController: ObservableObject {
 
     func bootstrap() {
         let path = documentsRootURL.path
+        // alyn_resa.framework EngineApi->isAvailable() reads getenv("GAMEFILES")!
+        setenv("GAMEFILES", path, 1)
         let ok = path.withCString { cPath in
             ReSAIOSConfigureDocumentsRoot(cPath)
         }
@@ -181,6 +183,22 @@ final class ReSAEngineController: ObservableObject {
         return chunks.isEmpty ? "Chưa có file log nào trong Documents." : chunks.joined(separator: "\n\n")
     }
 
+    func missingMobileSAFiles() -> [String] {
+        let fm = FileManager.default
+        let required = [
+            "textures/game.bin",
+            "textures/game.img",
+            "textures/multiplayer.img",
+            "TEXT/american.gxt",
+            "data/handling.cfg",
+            "anim/ped.ifp",
+            "audio/STREAMS/AMBIENCE.osw"
+        ]
+        return required.filter { rel in
+            !fm.fileExists(atPath: documentsRootURL.appendingPathComponent(rel).path)
+        }
+    }
+
     private func startObservingGameLifecycle() {
         statusTimer?.invalidate()
         statusTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in
@@ -213,7 +231,11 @@ final class ReSAEngineController: ObservableObject {
         case Int32(ReSAIOSStartResultRootMismatch.rawValue):
             return "Đường dẫn Documents root không khớp."
         case Int32(ReSAIOSStartResultEngineUnavailable.rawValue):
-            return "Không tìm thấy alyn_resa.framework hoặc ABI không tương thích."
+            let missing = missingMobileSAFiles()
+            if !missing.isEmpty {
+                return "Dữ liệu game chưa đúng chuẩn MobileSA cho iOS. Thiếu: \(missing.joined(separator: ", ")). Hãy chép bộ data MobileSA (textures/, audio/, TEXT/, data/, anim/) vào Tệp → Trên iPhone → Ljrui-OMP."
+            }
+            return "Engine chưa sẵn sàng hoặc dữ liệu MobileSA bị lỗi (xem thêm trong Xem Log)."
         case Int32(ReSAIOSStartResultAlreadyRunning.rawValue):
             return "Trò chơi đang chạy."
         case Int32(ReSAIOSStartResultDispatchFailed.rawValue):

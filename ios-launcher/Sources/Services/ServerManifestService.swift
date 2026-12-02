@@ -7,15 +7,24 @@ struct ServerManifest: Codable {
     let serverIp: String
     let serverPort: Int
     let baseZipUrl: String
+    let iosBaseZipUrl: String?
     let baseZipSha256: String?
     let filesManifestUrl: String?
     let filesBaseUrl: String?
+
+    var effectiveIOSBaseZipUrl: String {
+        if let ios = iosBaseZipUrl, !ios.isEmpty {
+            return ios
+        }
+        return baseZipUrl
+    }
 
     static let defaultLjrui = ServerManifest(
         version: "1.0.0",
         serverIp: "omp.ljrui.id.vn",
         serverPort: 7777,
         baseZipUrl: "http://ompfile.ljrui.id.vn:8088/base_game.zip",
+        iosBaseZipUrl: "http://ompfile.ljrui.id.vn:8088/ios_base_game.zip",
         baseZipSha256: nil,
         filesManifestUrl: "http://ompfile.ljrui.id.vn:8088/files_manifest.json",
         filesBaseUrl: "http://ompfile.ljrui.id.vn:8088/updates"
@@ -57,16 +66,24 @@ final class ServerManifestService: NSObject, ObservableObject {
 
     func checkGameInstalled() {
         let fm = FileManager.default
-        let markers = [
-            documentsRoot.appendingPathComponent("models/gta3.img"),
-            documentsRoot.appendingPathComponent("data/gta.dat"),
-            documentsRoot.appendingPathComponent("texdb/gta3/gta3.txt")
+        let requiredMobile = [
+            "textures/game.bin",
+            "textures/game.img",
+            "TEXT/american.gxt",
+            "data/handling.cfg",
+            "audio/STREAMS/AMBIENCE.osw"
         ]
-        isGameInstalled = markers.contains { fm.fileExists(atPath: $0.path) }
+        let missing = requiredMobile.filter { !fm.fileExists(atPath: documentsRoot.appendingPathComponent($0).path) }
+        isGameInstalled = missing.isEmpty
         if isGameInstalled && !isBusy {
-            statusText = "Đã cài đặt dữ liệu GTA:SA"
+            statusText = "Đã cài đặt đủ dữ liệu MobileSA"
         } else if !isBusy {
-            statusText = "Chưa có dữ liệu game (tải từ server hoặc chép vào mục Tệp > Ljrui-OMP)"
+            let hasPC = fm.fileExists(atPath: documentsRoot.appendingPathComponent("models/gta3.img").path)
+            if hasPC {
+                statusText = "Phát hiện dữ liệu bản PC — iOS cần bộ dữ liệu MobileSA (thiếu \(missing.first ?? "textures/game.bin"))"
+            } else {
+                statusText = "Chưa có dữ liệu MobileSA (tải ios_base_game.zip hoặc chép vào Tệp > Ljrui-OMP)"
+            }
         }
     }
 
@@ -100,8 +117,8 @@ final class ServerManifestService: NSObject, ObservableObject {
 
         do {
             if !isGameInstalled {
-                guard let zipURL = URL(string: manifest.baseZipUrl) else {
-                    throw NSError(domain: "LjruiOMP", code: 1, userInfo: [NSLocalizedDescriptionKey: "URL base_game.zip không hợp lệ."])
+                guard let zipURL = URL(string: manifest.effectiveIOSBaseZipUrl) else {
+                    throw NSError(domain: "LjruiOMP", code: 1, userInfo: [NSLocalizedDescriptionKey: "URL dữ liệu game iOS không hợp lệ."])
                 }
                 try await downloadAndExtractBaseGame(from: zipURL)
             }
