@@ -22,10 +22,10 @@ targets:
       - path: Resources/Scripts
         type: folder
         buildPhase: resources
-    info:
-      path: Resources/Info.plist
     settings:
       base:
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
         PRODUCT_NAME: LjruiOMP
         PRODUCT_BUNDLE_IDENTIFIER: com.ljrui.omp.launcher
         MARKETING_VERSION: "1.2.2"

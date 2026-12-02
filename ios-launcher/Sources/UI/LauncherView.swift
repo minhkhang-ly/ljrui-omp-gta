@@ -22,36 +22,64 @@ struct LauncherView: View {
     }
 
     var body: some View {
-        ZStack {
-            bgNavy.ignoresSafeArea()
+        GeometryReader { geo in
+            ZStack {
+                bgNavy.ignoresSafeArea()
 
-            if UIImage(named: "HeroBg") != nil {
-                Image("HeroBg")
-                    .resizable()
-                    .scaledToFill()
-                    .ignoresSafeArea()
-                    .opacity(0.24)
-            }
-
-            LinearGradient(
-                colors: [bgNavy.opacity(0.65), bgNavy.opacity(0.95), bgNavy],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
-
-            ScrollView {
-                VStack(spacing: 20) {
-                    headerSection
-                    serverCard
-                    nicknameCard
-                    gameDataCard
-                    playButton
-                    footerActions
+                if UIImage(named: "HeroBg") != nil {
+                    Image("HeroBg")
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: geo.size.width, height: geo.size.height)
+                        .clipped()
+                        .ignoresSafeArea()
+                        .opacity(0.26)
                 }
-                .padding(.horizontal, 20)
-                .padding(.vertical, 24)
-                .frame(maxWidth: 520)
+
+                LinearGradient(
+                    colors: [bgNavy.opacity(0.55), bgNavy.opacity(0.90), bgNavy.opacity(0.98)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .ignoresSafeArea()
+
+                let isLandscape = geo.size.width > geo.size.height
+
+                ScrollView(showsIndicators: false) {
+                    if isLandscape {
+                        HStack(alignment: .center, spacing: 18) {
+                            VStack(spacing: 14) {
+                                headerSection(compact: true)
+                                serverCard
+                                nicknameCard
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            VStack(spacing: 14) {
+                                gameDataCard
+                                playButton
+                                footerActions
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 16)
+                        .frame(minHeight: geo.size.height)
+                    } else {
+                        VStack(spacing: 16) {
+                            headerSection(compact: false)
+                            serverCard
+                            nicknameCard
+                            gameDataCard
+                            playButton
+                            footerActions
+                        }
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 20)
+                        .frame(maxWidth: min(geo.size.width, 520))
+                    }
+                }
+                .frame(width: geo.size.width, height: geo.size.height)
             }
         }
         .preferredColorScheme(.dark)
@@ -80,93 +108,97 @@ struct LauncherView: View {
         }
     }
 
-    private var headerSection: some View {
-        VStack(spacing: 10) {
+    private func headerSection(compact: Bool) -> some View {
+        HStack(spacing: 14) {
             if UIImage(named: "Logo") != nil {
                 Image("Logo")
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 84, height: 84)
-                    .clipShape(RoundedRectangle(cornerRadius: 18))
+                    .frame(width: compact ? 58 : 74, height: compact ? 58 : 74)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18)
-                            .stroke(gold.opacity(0.55), lineWidth: 1.5)
+                        RoundedRectangle(cornerRadius: 14)
+                            .stroke(gold.opacity(0.6), lineWidth: 1.5)
                     )
-                    .shadow(color: gold.opacity(0.25), radius: 14)
+                    .shadow(color: gold.opacity(0.25), radius: 10)
             }
 
-            Text("LJRUI-OMP")
-                .font(.system(size: 28, weight: .black, design: .rounded))
-                .foregroundColor(gold)
-                .tracking(2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("LJRUI-OMP")
+                    .font(.system(size: compact ? 22 : 26, weight: .black, design: .rounded))
+                    .foregroundColor(gold)
+                    .tracking(1.6)
 
-            Text("HARD ROLEPLAY • iOS LAUNCHER")
-                .font(.caption.weight(.semibold))
-                .foregroundColor(.white.opacity(0.65))
-                .tracking(1.4)
+                Text("HARD ROLEPLAY • iOS LAUNCHER")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundColor(.white.opacity(0.7))
+                    .tracking(1.2)
+            }
+            Spacer()
         }
-        .padding(.top, 8)
     }
 
     private var serverCard: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Circle()
                 .fill(engine.isEngineReady ? Color.green : Color.orange)
                 .frame(width: 10, height: 10)
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Ljrui-OMP Hard Roleplay")
-                    .font(.headline)
+                    .font(.subheadline.weight(.bold))
                     .foregroundColor(.white)
-                Text("\(updater.manifest.serverIp):\(updater.manifest.serverPort)")
-                    .font(.system(.subheadline, design: .monospaced))
+                    .lineLimit(1)
+                Text("\(updater.manifest.serverIp):\(String(updater.manifest.serverPort))")
+                    .font(.system(.footnote, design: .monospaced))
                     .foregroundColor(gold)
+                    .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             Text("v\(updater.manifest.version)")
-                .font(.caption.weight(.bold))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
+                .font(.caption2.weight(.bold))
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
                 .background(gold.opacity(0.16))
                 .foregroundColor(gold)
                 .clipShape(Capsule())
         }
-        .padding(16)
+        .padding(14)
         .background(cardNavy.opacity(0.92))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
             RoundedRectangle(cornerRadius: 14)
-                .stroke(gold.opacity(0.28), lineWidth: 1)
+                .stroke(gold.opacity(0.30), lineWidth: 1)
         )
     }
 
     private var nicknameCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 8) {
             Text("TÊN NHÂN VẬT (CHUẨN Ho_Ten)")
-                .font(.caption.weight(.bold))
+                .font(.caption2.weight(.bold))
                 .foregroundColor(.white.opacity(0.7))
 
             TextField("VD: Minh_Khang", text: $nickname)
                 .textInputAutocapitalization(.never)
                 .disableAutocorrection(true)
                 .font(.system(.body, design: .monospaced))
-                .padding(12)
-                .background(bgNavy.opacity(0.9))
+                .padding(11)
+                .background(bgNavy.opacity(0.92))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10)
-                        .stroke(isValidRoleplayName ? gold.opacity(0.55) : Color.white.opacity(0.15), lineWidth: 1)
+                        .stroke(isValidRoleplayName ? gold.opacity(0.55) : Color.white.opacity(0.16), lineWidth: 1)
                 )
 
             if !nickname.isEmpty && !isValidRoleplayName {
-                Text("Tên nhân vật cần định dạng Ho_Ten (3–20 ký tự, không dấu, có dấu gạch dưới '_').")
-                    .font(.caption)
+                Text("Tên nhân vật cần định dạng Ho_Ten (3–20 ký tự, không dấu, có '_').")
+                    .font(.caption2)
                     .foregroundColor(.orange)
             }
         }
-        .padding(16)
+        .padding(14)
         .background(cardNavy.opacity(0.92))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
@@ -176,20 +208,21 @@ struct LauncherView: View {
     }
 
     private var gameDataCard: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 10) {
             HStack {
                 Text("DỮ LIỆU TRÒ CHƠI")
-                    .font(.caption.weight(.bold))
+                    .font(.caption2.weight(.bold))
                     .foregroundColor(.white.opacity(0.7))
                 Spacer()
                 Text(updater.isGameInstalled ? "Đã sẵn sàng" : "Chưa cài đặt")
-                    .font(.caption.weight(.semibold))
+                    .font(.caption2.weight(.semibold))
                     .foregroundColor(updater.isGameInstalled ? .green : .orange)
             }
 
             Text(updater.statusText)
-                .font(.footnote)
-                .foregroundColor(.white.opacity(0.85))
+                .font(.caption)
+                .foregroundColor(.white.opacity(0.88))
+                .fixedSize(horizontal: false, vertical: true)
 
             if updater.isBusy {
                 ProgressView(value: updater.progress)
@@ -198,27 +231,30 @@ struct LauncherView: View {
 
             if let err = updater.errorMessage {
                 Text(err)
-                    .font(.caption)
+                    .font(.caption2)
                     .foregroundColor(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Button {
                 Task { await updater.installOrUpdateGame() }
             } label: {
-                HStack {
+                HStack(spacing: 8) {
                     Image(systemName: updater.isGameInstalled ? "arrow.triangle.2.circlepath" : "arrow.down.circle.fill")
                     Text(updater.isBusy ? "Đang xử lý..." : (updater.isGameInstalled ? "Kiểm tra & Cập nhật tệp server" : "Tải dữ liệu game (base_game.zip)"))
-                        .fontWeight(.semibold)
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
                 }
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 11)
-                .background(Color.white.opacity(0.08))
+                .padding(.vertical, 10)
+                .background(Color.white.opacity(0.09))
                 .foregroundColor(.white)
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .disabled(updater.isBusy)
         }
-        .padding(16)
+        .padding(14)
         .background(cardNavy.opacity(0.92))
         .clipShape(RoundedRectangle(cornerRadius: 14))
         .overlay(
@@ -238,7 +274,7 @@ struct LauncherView: View {
                     .tracking(1)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 16)
+            .padding(.vertical, 14)
             .background(
                 LinearGradient(colors: [gold, goldDeep], startPoint: .leading, endPoint: .trailing)
             )
@@ -251,16 +287,16 @@ struct LauncherView: View {
     }
 
     private var footerActions: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button {
                 showSettings = true
             } label: {
                 Label("Cài đặt", systemImage: "gearshape")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.white.opacity(0.8))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.white.opacity(0.85))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(cardNavy.opacity(0.85))
+                    .background(cardNavy.opacity(0.88))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
 
@@ -268,11 +304,11 @@ struct LauncherView: View {
                 showLogs = true
             } label: {
                 Label("Xem Log", systemImage: "doc.text.magnifyingglass")
-                    .font(.footnote.weight(.semibold))
-                    .foregroundColor(.white.opacity(0.8))
+                    .font(.caption.weight(.semibold))
+                    .foregroundColor(.white.opacity(0.85))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 10)
-                    .background(cardNavy.opacity(0.85))
+                    .background(cardNavy.opacity(0.88))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
             }
         }
