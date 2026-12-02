@@ -12,11 +12,8 @@ on:
         required: false
         default: ''
   push:
-    paths:
-      - 'deploy/build_ljrui_ios_ipa.ps1'
-      - 'launcher/Assets/logo.png'
-      - 'launcher/Assets/hero_bg.jpg'
-      - '.github/workflows/build-ios-ipa.yml'
+    tags:
+      - 'ios-v*'
 
 permissions:
   contents: write
@@ -152,7 +149,7 @@ jobs:
   publish-release:
     name: Publish IPA to GitHub Release
     needs: [build-ipa, sign-ipa]
-    if: ${{ always() && needs.build-ipa.result == 'success' && github.event.inputs.release_tag != '' }}
+    if: ${{ always() && needs.build-ipa.result == 'success' && (github.event.inputs.release_tag != '' || startsWith(github.ref, 'refs/tags/ios-v')) }}
     runs-on: ubuntu-latest
     steps:
       - name: Download built Artifacts
@@ -163,11 +160,11 @@ jobs:
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.inputs.release_tag }}
-          name: "Ljrui-OMP iOS (${{ github.event.inputs.release_tag }})"
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: "Ljrui-OMP iOS (${{ github.event.inputs.release_tag || github.ref_name }})"
           body: |
             Bản phát hành tự động **Ljrui-OMP iOS** từ GitHub Actions.
-            - File `Ljrui-OMP-iOS.ipa`: cài đặt qua **AltStore / SideStore / Sideloadly / TrollStore / ESign**.
+            - File `Ljrui-OMP-iOS.ipa`: cài đặt qua **LiveContainer / AltStore / SideStore / Sideloadly / TrollStore / ESign**.
             - Nếu có cấu hình chứng chỉ Apple `.p12`, bản đã ký sẵn `Ljrui-OMP-iOS-signed.ipa` sẽ được đính kèm thêm.
           files: |
             release_files/**/*.ipa
