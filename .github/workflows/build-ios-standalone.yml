@@ -1,16 +1,22 @@
 name: Build Standalone Ljrui-OMP iOS Launcher (SwiftUI)
 
 on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'ios-launcher/**'
+      - '.github/workflows/build-ios-standalone.yml'
   workflow_dispatch:
     inputs:
       engine_ipa_url:
-        description: 'URL tải file ReSA 1.2.2 IPA gốc để trích xuất alyn_resa/alloader/bass framework (bỏ trống để dùng Secret IOS_BASE_IPA_URL)'
+        description: 'URL tải file ReSA 1.2.2 IPA gốc (bỏ trống để tự dùng Secret IOS_BASE_IPA_URL hoặc deploy/Ljrui-OMP-iOS.ipa)'
         required: false
         default: ''
       release_tag:
-        description: 'Tag GitHub Release để đăng tải IPA (VD: ios-standalone-v1.2.2, bỏ trống nếu chỉ lấy Artifact)'
+        description: 'Tag GitHub Release để đăng tải IPA (mặc định: ios-standalone-latest)'
         required: false
-        default: ''
+        default: 'ios-standalone-latest'
 
 permissions:
   contents: write
@@ -26,45 +32,50 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Extract engine frameworks (alyn_resa, alloader, bass) from ReSA 1.2.2 IPA
+      - name: Extract engine frameworks (alyn_resa, alloader, bass)
         env:
           INPUT_URL: ${{ github.event.inputs.engine_ipa_url }}
           SECRET_URL: ${{ secrets.IOS_BASE_IPA_URL }}
         run: |
           set -euo pipefail
           URL="${INPUT_URL:-$SECRET_URL}"
-          if [ -z "$URL" ]; then
-            echo "::error::Thiếu link file IPA gốc! Hãy truyền engine_ipa_url hoặc cấu hình Secret IOS_BASE_IPA_URL."
+          mkdir -p "$RUNNER_TEMP/base_ipa" ios-launcher/Frameworks
+
+          if [ -n "$URL" ]; then
+            echo "Downloading base IPA from URL..."
+            curl -fSL "$URL" -o "$RUNNER_TEMP/base.ipa"
+          elif [ -f "deploy/Ljrui-OMP-iOS.ipa" ]; then
+            echo "Using deploy/Ljrui-OMP-iOS.ipa from repository..."
+            cp "deploy/Ljrui-OMP-iOS.ipa" "$RUNNER_TEMP/base.ipa"
+          else
+            echo "::error::Không tìm thấy nguồn IPA (engine_ipa_url, IOS_BASE_IPA_URL, hoặc deploy/Ljrui-OMP-iOS.ipa)."
             exit 1
           fi
 
-          mkdir -p "$RUNNER_TEMP/base_ipa" ios-launcher/Frameworks
-          curl -fSL "$URL" -o "$RUNNER_TEMP/base.ipa"
           unzip -q "$RUNNER_TEMP/base.ipa" -d "$RUNNER_TEMP/base_ipa"
-
           APP_DIR=$(find "$RUNNER_TEMP/base_ipa/Payload" -maxdepth 1 -name "*.app" | head -n 1)
+
           for fw in alyn_resa.framework alloader.framework bass.framework; do
             if [ ! -d "$APP_DIR/Frameworks/$fw" ]; then
-              echo "::error::Không tìm thấy $fw trong IPA gốc!"
+              echo "::error::Không tìm thấy $fw trong IPA nguồn!"
               exit 1
             fi
             rm -rf "ios-launcher/Frameworks/$fw"
             cp -R "$APP_DIR/Frameworks/$fw" "ios-launcher/Frameworks/$fw"
           done
 
-          # Patch Vietnamese UTF-8 glyph range + Dark Navy & Gold theme vào mimgui/init.lua
           MIMGUI_INIT="ios-launcher/Frameworks/alloader.framework/al_loader/lib/mimgui/init.lua"
           if [ -f "$MIMGUI_INIT" ]; then
-            python3 - "$MIMGUI_INIT" << 'PYEOF'
+            python3 -c '
           import sys, pathlib
           p = pathlib.Path(sys.argv[1])
-          text = p.read_text(encoding='utf-8')
-          if 'GetGlyphRangesVietnamese' not in text:
-              old = '    builder:AddRanges(imgui.GetIO().Fonts:GetGlyphRangesCyrillic())'
-              new = old + '\n    builder:AddRanges(imgui.GetIO().Fonts:GetGlyphRangesVietnamese())\n    builder:AddText("ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯưẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ₫•—–")'
+          text = p.read_text(encoding="utf-8")
+          if "GetGlyphRangesVietnamese" not in text:
+              old = "    builder:AddRanges(imgui.GetIO().Fonts:GetGlyphRangesCyrillic())"
+              new = old + "\n    builder:AddRanges(imgui.GetIO().Fonts:GetGlyphRangesVietnamese())\n    builder:AddText(\"ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯưẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ₫•—–\")"
               text = text.replace(old, new, 1)
-          p.write_text(text, encoding='utf-8')
-          PYEOF
+          p.write_text(text, encoding="utf-8")
+          ' "$MIMGUI_INIT"
           fi
 
           ls -la ios-launcher/Frameworks
@@ -101,13 +112,17 @@ jobs:
           ls -lh out_ipa/Ljrui-OMP-iOS.ipa
 
       - name: Optional Apple Signing (.p12 + .mobileprovision)
-        if: ${{ secrets.IOS_P12_BASE64 != '' && secrets.IOS_MOBILEPROVISION_BASE64 != '' }}
         env:
           IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
           IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
           IOS_MOBILEPROVISION_BASE64: ${{ secrets.IOS_MOBILEPROVISION_BASE64 }}
         run: |
           set -euo pipefail
+          if [ -z "$IOS_P12_BASE64" ] || [ -z "$IOS_MOBILEPROVISION_BASE64" ]; then
+            echo "No Apple signing secrets configured -> skipping codesign (unsigned IPA ready for Sideloadly/AltStore/SideStore/ESign/TrollStore)."
+            exit 0
+          fi
+
           mkdir -p cert signed_work
           echo "$IOS_P12_BASE64" | base64 --decode > cert/cert.p12
           echo "$IOS_MOBILEPROVISION_BASE64" | base64 --decode > cert/profile.mobileprovision
@@ -144,14 +159,17 @@ jobs:
           path: out_ipa/*.ipa
           retention-days: 30
 
-      - name: Publish to GitHub Release (if release_tag specified)
-        if: ${{ github.event.inputs.release_tag != '' }}
+      - name: Publish IPA to GitHub Release (direct download link)
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.event.inputs.release_tag }}
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
         run: |
+          set -euo pipefail
+          TAG="${INPUT_TAG:-ios-standalone-latest}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out_ipa/*.ipa --clobber
           else
-            gh release create "$TAG" out_ipa/*.ipa --title "Ljrui-OMP iOS Launcher ($TAG)" --notes "Standalone SwiftUI iOS Launcher cho máy chủ Ljrui-OMP Hard Roleplay."
+            gh release create "$TAG" out_ipa/*.ipa \
+              --title "Ljrui-OMP iOS Launcher ($TAG)" \
+              --notes "Standalone SwiftUI iOS Launcher cho máy chủ Ljrui-OMP Hard Roleplay (tự động build từ GitHub Actions)."
           fi
