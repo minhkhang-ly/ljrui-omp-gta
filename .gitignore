@@ -7,6 +7,14 @@
 !.github/
 !.github/workflows/
 !.github/workflows/build-ios-ipa.yml
+!.github/workflows/build-ios-standalone.yml
+!ios-launcher/
+!ios-launcher/**
+ios-launcher/Frameworks/
+ios-launcher/build/
+ios-launcher/DerivedData/
+ios-launcher/*.xcodeproj/
+ios-launcher/*.ipa
 !deploy/
 !deploy/build_ljrui_ios_ipa.ps1
 !deploy/GITHUB_ACTIONS_IOS_GUIDE.md

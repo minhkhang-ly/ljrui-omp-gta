@@ -1,0 +1,6 @@
+# Khong commit cac framework binary nang (se duoc tai tu IOS_BASE_IPA_URL trong GitHub Actions)
+Frameworks/
+LjruiOMP.xcodeproj/
+build/
+DerivedData/
+*.ipa

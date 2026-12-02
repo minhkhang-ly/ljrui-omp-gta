@@ -1,0 +1,157 @@
+name: Build Standalone Ljrui-OMP iOS Launcher (SwiftUI)
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine_ipa_url:
+        description: 'URL tải file ReSA 1.2.2 IPA gốc để trích xuất alyn_resa/alloader/bass framework (bỏ trống để dùng Secret IOS_BASE_IPA_URL)'
+        required: false
+        default: ''
+      release_tag:
+        description: 'Tag GitHub Release để đăng tải IPA (VD: ios-standalone-v1.2.2, bỏ trống nếu chỉ lấy Artifact)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-standalone-ipa:
+    name: Build SwiftUI Ljrui-OMP iOS IPA (macOS)
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Extract engine frameworks (alyn_resa, alloader, bass) from ReSA 1.2.2 IPA
+        env:
+          INPUT_URL: ${{ github.event.inputs.engine_ipa_url }}
+          SECRET_URL: ${{ secrets.IOS_BASE_IPA_URL }}
+        run: |
+          set -euo pipefail
+          URL="${INPUT_URL:-$SECRET_URL}"
+          if [ -z "$URL" ]; then
+            echo "::error::Thiếu link file IPA gốc! Hãy truyền engine_ipa_url hoặc cấu hình Secret IOS_BASE_IPA_URL."
+            exit 1
+          fi
+
+          mkdir -p "$RUNNER_TEMP/base_ipa" ios-launcher/Frameworks
+          curl -fSL "$URL" -o "$RUNNER_TEMP/base.ipa"
+          unzip -q "$RUNNER_TEMP/base.ipa" -d "$RUNNER_TEMP/base_ipa"
+
+          APP_DIR=$(find "$RUNNER_TEMP/base_ipa/Payload" -maxdepth 1 -name "*.app" | head -n 1)
+          for fw in alyn_resa.framework alloader.framework bass.framework; do
+            if [ ! -d "$APP_DIR/Frameworks/$fw" ]; then
+              echo "::error::Không tìm thấy $fw trong IPA gốc!"
+              exit 1
+            fi
+            rm -rf "ios-launcher/Frameworks/$fw"
+            cp -R "$APP_DIR/Frameworks/$fw" "ios-launcher/Frameworks/$fw"
+          done
+
+          # Patch Vietnamese UTF-8 glyph range + Dark Navy & Gold theme vào mimgui/init.lua
+          MIMGUI_INIT="ios-launcher/Frameworks/alloader.framework/al_loader/lib/mimgui/init.lua"
+          if [ -f "$MIMGUI_INIT" ]; then
+            python3 - "$MIMGUI_INIT" << 'PYEOF'
+          import sys, pathlib
+          p = pathlib.Path(sys.argv[1])
+          text = p.read_text(encoding='utf-8')
+          if 'GetGlyphRangesVietnamese' not in text:
+              old = '    builder:AddRanges(imgui.GetIO().Fonts:GetGlyphRangesCyrillic())'
+              new = old + '\n    builder:AddRanges(imgui.GetIO().Fonts:GetGlyphRangesVietnamese())\n    builder:AddText("ÀÁÂÃÈÉÊÌÍÒÓÔÕÙÚÝàáâãèéêìíòóôõùúýĂăĐđĨĩŨũƠơƯưẠạẢảẤấẦầẨẩẪẫẬậẮắẰằẲẳẴẵẶặẸẹẺẻẼẽẾếỀềỂểỄễỆệỈỉỊịỌọỎỏỐốỒồỔổỖỗỘộỚớỜờỞởỠỡỢợỤụỦủỨứỪừỬửỮữỰựỲỳỴỵỶỷỸỹ₫•—–")'
+              text = text.replace(old, new, 1)
+          p.write_text(text, encoding='utf-8')
+          PYEOF
+          fi
+
+          ls -la ios-launcher/Frameworks
+
+      - name: Generate Xcode project and build ARM64 .app (unsigned)
+        working-directory: ios-launcher
+        run: |
+          set -euo pipefail
+          xcodegen generate
+          xcodebuild \
+            -project LjruiOMP.xcodeproj \
+            -scheme LjruiOMP \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned Ljrui-OMP-iOS.ipa
+        run: |
+          set -euo pipefail
+          APP_PATH="ios-launcher/build/DerivedData/Build/Products/Release-iphoneos/LjruiOMP.app"
+          if [ ! -d "$APP_PATH" ]; then
+            echo "::error::Không tìm thấy LjruiOMP.app sau khi build!"
+            exit 1
+          fi
+          mkdir -p out_ipa/Payload
+          cp -R "$APP_PATH" out_ipa/Payload/LjruiOMP.app
+          (cd out_ipa && zip -qr "Ljrui-OMP-iOS.ipa" Payload)
+          ls -lh out_ipa/Ljrui-OMP-iOS.ipa
+
+      - name: Optional Apple Signing (.p12 + .mobileprovision)
+        if: ${{ secrets.IOS_P12_BASE64 != '' && secrets.IOS_MOBILEPROVISION_BASE64 != '' }}
+        env:
+          IOS_P12_BASE64: ${{ secrets.IOS_P12_BASE64 }}
+          IOS_P12_PASSWORD: ${{ secrets.IOS_P12_PASSWORD }}
+          IOS_MOBILEPROVISION_BASE64: ${{ secrets.IOS_MOBILEPROVISION_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -p cert signed_work
+          echo "$IOS_P12_BASE64" | base64 --decode > cert/cert.p12
+          echo "$IOS_MOBILEPROVISION_BASE64" | base64 --decode > cert/profile.mobileprovision
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/ljrui-sign.keychain-db"
+          KEYCHAIN_PASS="ljrui_sign_temp_123"
+          security create-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security import cert/cert.p12 -P "$IOS_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$KEYCHAIN_PASS" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN_PATH" | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          security cms -D -i cert/profile.mobileprovision > cert/profile.plist
+          /usr/libexec/PlistBuddy -x -c 'Print :Entitlements' cert/profile.plist > cert/entitlements.plist
+
+          cp -R out_ipa/Payload signed_work/Payload
+          APP_DIR="signed_work/Payload/LjruiOMP.app"
+          cp cert/profile.mobileprovision "$APP_DIR/embedded.mobileprovision"
+
+          find "$APP_DIR/Frameworks" \( -name "*.dylib" -o -name "*.framework" \) -print0 | while IFS= read -r -d '' fw; do
+            codesign --force --sign "$IDENTITY" --timestamp=none "$fw"
+          done
+          codesign --force --sign "$IDENTITY" --entitlements cert/entitlements.plist --timestamp=none "$APP_DIR"
+
+          (cd signed_work && zip -qr "../out_ipa/Ljrui-OMP-iOS-signed.ipa" Payload)
+          ls -lh out_ipa/Ljrui-OMP-iOS-signed.ipa
+
+      - name: Upload IPA Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Ljrui-OMP-iOS-Standalone
+          path: out_ipa/*.ipa
+          retention-days: 30
+
+      - name: Publish to GitHub Release (if release_tag specified)
+        if: ${{ github.event.inputs.release_tag != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.inputs.release_tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" out_ipa/*.ipa --clobber
+          else
+            gh release create "$TAG" out_ipa/*.ipa --title "Ljrui-OMP iOS Launcher ($TAG)" --notes "Standalone SwiftUI iOS Launcher cho máy chủ Ljrui-OMP Hard Roleplay."
+          fi

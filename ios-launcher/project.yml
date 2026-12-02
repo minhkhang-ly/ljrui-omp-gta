@@ -1,0 +1,69 @@
+name: LjruiOMP
+options:
+  bundleIdPrefix: com.ljrui.omp
+  deploymentTarget:
+    iOS: "15.1"
+  xcodeVersion: "15.0"
+  generateEmptyDirectories: true
+
+packages:
+  ZIPFoundation:
+    url: https://github.com/weichsel/ZIPFoundation.git
+    from: "0.9.19"
+
+targets:
+  LjruiOMP:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.1"
+    sources:
+      - path: Sources
+      - path: Resources/Assets.xcassets
+      - path: Resources/Scripts
+        buildPhase: resources
+    info:
+      path: Resources/Info.plist
+    settings:
+      base:
+        PRODUCT_NAME: LjruiOMP
+        PRODUCT_BUNDLE_IDENTIFIER: com.ljrui.omp.launcher
+        MARKETING_VERSION: "1.2.2"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.9"
+        SWIFT_OBJC_BRIDGING_HEADER: Sources/Bridge/ReSAEngineBridge.h
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ARCHS: arm64
+        VALID_ARCHS: arm64
+        ENABLE_BITCODE: NO
+        LD_RUNPATH_SEARCH_PATHS:
+          - "$(inherited)"
+          - "@executable_path/Frameworks"
+        FRAMEWORK_SEARCH_PATHS:
+          - "$(inherited)"
+          - "$(PROJECT_DIR)/Frameworks"
+        OTHER_LDFLAGS:
+          - "$(inherited)"
+          - "-framework alyn_resa"
+    dependencies:
+      - package: ZIPFoundation
+      - framework: Frameworks/alyn_resa.framework
+        embed: true
+        codeSign: false
+      - framework: Frameworks/alloader.framework
+        embed: true
+        codeSign: false
+      - framework: Frameworks/bass.framework
+        embed: true
+        codeSign: false
+      - sdk: Metal.framework
+      - sdk: OpenGLES.framework
+      - sdk: AudioToolbox.framework
+      - sdk: AVFoundation.framework
+      - sdk: CoreBluetooth.framework
+      - sdk: CoreHaptics.framework
+      - sdk: GameController.framework
+      - sdk: WebKit.framework
+      - sdk: Security.framework
+      - sdk: QuartzCore.framework
+      - sdk: libz.tbd
+      - sdk: libc++.tbd
